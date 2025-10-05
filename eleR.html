@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>色碼電阻計算器</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 自定義顏色樣式，確保與實際電阻色碼接近 */
+        .color-black { background-color: #000000; color: white; }
+        .color-brown { background-color: #A52A2A; color: white; }
+        .color-red { background-color: #FF0000; color: white; }
+        .color-orange { background-color: #FF7F00; color: white; }
+        .color-yellow { background-color: #FFFF00; color: black; }
+        .color-green { background-color: #008000; color: white; }
+        .color-blue { background-color: #0000FF; color: white; }
+        .color-violet { background-color: #8A2BE2; color: white; }
+        .color-gray { background-color: #808080; color: black; }
+        .color-white { background-color: #FFFFFF; color: black; border: 1px solid #ccc; }
+        .color-gold { background-color: #FFD700; color: black; }
+        .color-silver { background-color: #C0C0C0; color: black; }
+        .resistor-body {
+            /* Resistor body color */
+            background-color: #e0d8bf;
+            border: 2px solid #a0a090;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .band {
+            /* Common band styling */
+            width: 10px;
+            height: 100%;
+            position: absolute;
+            transition: background-color 0.3s;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-8 font-sans">
+
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-gray-800 mb-6 border-b-4 border-blue-500 pb-2">
+            色碼電阻計算器
+        </h1>
+        <p class="text-gray-600 mb-8">請選擇電阻上的四個色帶，即時計算出電阻值與誤差。</p>
+
+        <!-- Resistor Visualization and Result Display -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
+            <h2 class="text-xl font-semibold text-gray-700 mb-6">電阻與結果</h2>
+            
+            <!-- Resistor Visual Component -->
+            <div class="flex justify-center items-center mb-8">
+                <div class="flex items-center">
+                    <!-- Lead 1 -->
+                    <div class="w-16 h-1 bg-gray-500"></div>
+
+                    <!-- Resistor Body -->
+                    <div id="resistorBody" class="resistor-body w-48 h-8 rounded-full flex justify-between items-center relative">
+                        <!-- Bands Container -->
+                        <div class="absolute inset-0 flex items-center justify-start px-2">
+                            <!-- Band 1 (Digit 1) -->
+                            <div id="band1" class="band rounded-sm" style="left: 15%;"></div>
+                            <!-- Band 2 (Digit 2) -->
+                            <div id="band2" class="band rounded-sm" style="left: 30%;"></div>
+                            <!-- Band 3 (Multiplier) -->
+                            <div id="band3" class="band rounded-sm" style="left: 45%;"></div>
+                            <!-- Band 4 (Tolerance) - Far right -->
+                            <div id="band4" class="band rounded-sm" style="right: 15%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Lead 2 -->
+                    <div class="w-16 h-1 bg-gray-500"></div>
+                </div>
+            </div>
+
+            <!-- Result Display -->
+            <div class="text-center">
+                <div class="text-4xl font-bold text-blue-600 mb-2" id="resistanceResult">0 $\Omega$</div>
+                <div class="text-xl font-medium text-gray-700" id="toleranceResult">容許誤差：± 0 %</div>
+            </div>
+        </div>
+
+        <!-- Color Selection Interface -->
+        <div id="colorSelectors" class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            
+            <!-- Band 1 Selector -->
+            <div class="bg-white p-5 rounded-xl shadow-md">
+                <h3 class="text-lg font-semibold mb-3 text-gray-700">色帶 1 (數值 1)</h3>
+                <div id="selector-band1" class="flex flex-wrap gap-2">
+                    <!-- Color buttons will be injected here -->
+                </div>
+            </div>
+
+            <!-- Band 2 Selector -->
+            <div class="bg-white p-5 rounded-xl shadow-md">
+                <h3 class="text-lg font-semibold mb-3 text-gray-700">色帶 2 (數值 2)</h3>
+                <div id="selector-band2" class="flex flex-wrap gap-2">
+                    <!-- Color buttons will be injected here -->
+                </div>
+            </div>
+
+            <!-- Band 3 Selector -->
+            <div class="bg-white p-5 rounded-xl shadow-md">
+                <h3 class="text-lg font-semibold mb-3 text-gray-700">色帶 3 (乘數)</h3>
+                <div id="selector-band3" class="flex flex-wrap gap-2">
+                    <!-- Color buttons will be injected here -->
+                </div>
+            </div>
+
+            <!-- Band 4 Selector -->
+            <div class="bg-white p-5 rounded-xl shadow-md">
+                <h3 class="text-lg font-semibold mb-3 text-gray-700">色帶 4 (容許誤差)</h3>
+                <div id="selector-band4" class="flex flex-wrap gap-2">
+                    <!-- Color buttons will be injected here -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        // --------------------------------------------------------------------------------
+        // 1. 顏色與數值映射
+        // --------------------------------------------------------------------------------
+
+        const COLORS = [
+            { name: "黑 (Black)", key: "black", digit: 0, multiplier: 1, tolerance: null, class: "color-black" },
+            { name: "棕 (Brown)", key: "brown", digit: 1, multiplier: 10, tolerance: 1, class: "color-brown" },
+            { name: "紅 (Red)", key: "red", digit: 2, multiplier: 100, tolerance: 2, class: "color-red" },
+            { name: "橙 (Orange)", key: "orange", digit: 3, multiplier: 1000, tolerance: null, class: "color-orange" },
+            { name: "黃 (Yellow)", key: "yellow", digit: 4, multiplier: 10000, tolerance: null, class: "color-yellow" },
+            { name: "綠 (Green)", key: "green", digit: 5, multiplier: 100000, tolerance: 0.5, class: "color-green" },
+            { name: "藍 (Blue)", key: "blue", digit: 6, multiplier: 1000000, tolerance: 0.25, class: "color-blue" },
+            { name: "紫 (Violet)", key: "violet", digit: 7, multiplier: 10000000, tolerance: 0.1, class: "color-violet" },
+            { name: "灰 (Gray)", key: "gray", digit: 8, multiplier: null, tolerance: 0.05, class: "color-gray" },
+            { name: "白 (White)", key: "white", digit: 9, multiplier: null, tolerance: null, class: "color-white" },
+            { name: "金 (Gold)", key: "gold", digit: null, multiplier: 0.1, tolerance: 5, class: "color-gold" },
+            { name: "銀 (Silver)", key: "silver", digit: null, multiplier: 0.01, tolerance: 10, class: "color-silver" },
+        ];
+        
+        // 儲存目前選擇的色碼
+        let selectedBands = {
+            band1: "brown", // 預設 1
+            band2: "black", // 預設 0
+            band3: "red",   // 預設 x100
+            band4: "gold"   // 預設 ±5%
+        };
+
+        // --------------------------------------------------------------------------------
+        // 2. 核心計算邏輯
+        // --------------------------------------------------------------------------------
+
+        /**
+         * 根據選定的色碼計算電阻值和容許誤差。
+         */
+        function calculateResistance() {
+            const b1 = COLORS.find(c => c.key === selectedBands.band1);
+            const b2 = COLORS.find(c => c.key === selectedBands.band2);
+            const b3 = COLORS.find(c => c.key === selectedBands.band3);
+            const b4 = COLORS.find(c => c.key === selectedBands.band4);
+
+            // 確保第一個和第二個色帶為數值 (Digit)
+            if (b1.digit === null || b2.digit === null) {
+                return { resistance: NaN, tolerance: NaN };
+            }
+
+            // 確保第三個色帶為乘數 (Multiplier)
+            if (b3.multiplier === null) {
+                 return { resistance: NaN, tolerance: NaN };
+            }
+
+            // 確保第四個色帶為容許誤差 (Tolerance)
+            if (b4.tolerance === null) {
+                 return { resistance: NaN, tolerance: NaN };
+            }
+
+            // 組合兩位數值： (Band1 * 10) + Band2
+            const value = (b1.digit * 10) + b2.digit;
+            
+            // 計算電阻值： (Value) * Multiplier
+            const resistance = value * b3.multiplier;
+            
+            // 取得容許誤差
+            const tolerance = b4.tolerance;
+
+            return { resistance, tolerance };
+        }
+
+        /**
+         * 格式化電阻值，使用 kΩ (kilo-ohm) 和 MΩ (mega-ohm)
+         * @param {number} ohms - 歐姆值
+         * @returns {string} 格式化後的字串
+         */
+        function formatResistance(ohms) {
+            if (isNaN(ohms)) {
+                return "無效色碼";
+            }
+            if (ohms >= 1000000) {
+                return `${(ohms / 1000000).toFixed(2)} M$\Omega$`;
+            } else if (ohms >= 1000) {
+                return `${(ohms / 1000).toFixed(2)} k$\Omega$`;
+            } else {
+                return `${ohms} $\Omega$`;
+            }
+        }
+
+        // --------------------------------------------------------------------------------
+        // 3. UI 互動與更新
+        // --------------------------------------------------------------------------------
+
+        /**
+         * 更新電阻視覺化和結果顯示。
+         */
+        function updateUI() {
+            const { resistance, tolerance } = calculateResistance();
+
+            // 1. 更新結果顯示
+            document.getElementById('resistanceResult').innerHTML = formatResistance(resistance);
+            document.getElementById('toleranceResult').textContent = `容許誤差：± ${tolerance !== null && !isNaN(tolerance) ? tolerance + ' %' : '無效'}`;
+
+            // 2. 更新視覺化色帶
+            for (let i = 1; i <= 4; i++) {
+                const bandKey = `band${i}`;
+                const colorKey = selectedBands[bandKey];
+                const bandElement = document.getElementById(bandKey);
+                const colorData = COLORS.find(c => c.key === colorKey);
+                
+                // 移除所有 color-* 類別
+                bandElement.className = bandElement.className.split(' ').filter(c => !c.startsWith('color-')).join(' ');
+                
+                // 設置新顏色
+                bandElement.classList.add(colorData.class);
+            }
+
+            // 3. 更新按鈕選取狀態
+            ['band1', 'band2', 'band3', 'band4'].forEach(bandId => {
+                const selector = document.getElementById(`selector-${bandId}`);
+                Array.from(selector.children).forEach(button => {
+                    const color = button.dataset.color;
+                    if (selectedBands[bandId] === color) {
+                        button.classList.add('ring-4', 'ring-blue-400');
+                    } else {
+                        button.classList.remove('ring-4', 'ring-blue-400');
+                    }
+                });
+            });
+        }
+
+        /**
+         * 處理色碼按鈕點擊事件
+         * @param {string} bandId - 色帶 ID (e.g., 'band1')
+         * @param {string} colorKey - 選擇的顏色 Key (e.g., 'red')
+         */
+        function handleBandSelection(bandId, colorKey) {
+            selectedBands[bandId] = colorKey;
+            updateUI();
+        }
+
+        /**
+         * 建立色碼選擇按鈕
+         * @param {string} bandId - 色帶 ID (e.g., 'band1')
+         * @param {string} type - 允許的顏色類型 ('digit', 'multiplier', 'tolerance')
+         */
+        function createColorButtons(bandId, type) {
+            const selectorDiv = document.getElementById(`selector-${bandId}`);
+            let availableColors = COLORS;
+
+            if (bandId === 'band1' || bandId === 'band2') {
+                // 數值帶: 0-9 (黑到白)
+                availableColors = COLORS.filter(c => c.digit !== null && c.digit <= 9);
+            } else if (bandId === 'band3') {
+                // 乘數帶: 黑到紫 + 金銀
+                availableColors = COLORS.filter(c => c.multiplier !== null);
+            } else if (bandId === 'band4') {
+                // 容許誤差帶: 棕紅綠藍紫灰 + 金銀
+                availableColors = COLORS.filter(c => c.tolerance !== null);
+            }
+            
+            availableColors.forEach(color => {
+                const button = document.createElement('button');
+                button.dataset.color = color.key;
+                button.title = color.name;
+                
+                let valueText = '';
+                if (bandId === 'band1' || bandId === 'band2') {
+                    valueText = color.digit;
+                } else if (bandId === 'band3') {
+                    valueText = color.multiplier >= 1 ? `x${color.multiplier.toLocaleString('en')}` : `x${color.multiplier}`;
+                } else if (bandId === 'band4' && color.tolerance !== null) {
+                    valueText = `±${color.tolerance}%`;
+                }
+
+                button.innerHTML = `<span class="hidden sm:inline">${color.name}</span><span class="sm:hidden">${color.name.split(' ')[0]}</span><span class="ml-1 font-mono text-sm">(${valueText})</span>`;
+                
+                button.className = `p-2 rounded-lg text-xs font-semibold uppercase transition-all duration-150 shadow-sm hover:shadow-md border-2 border-transparent ${color.class}`;
+                
+                // 設置特殊顏色的文字顏色以保持可讀性
+                if (color.key === 'yellow' || color.key === 'white' || color.key === 'gray' || color.key === 'gold' || color.key === 'silver') {
+                    button.classList.add('text-gray-800');
+                }
+
+                button.onclick = () => handleBandSelection(bandId, color.key);
+                selectorDiv.appendChild(button);
+            });
+        }
+
+        // --------------------------------------------------------------------------------
+        // 4. 初始化
+        // --------------------------------------------------------------------------------
+
+        window.onload = function() {
+            // 創建所有選擇器按鈕
+            createColorButtons('band1', 'digit');
+            createColorButtons('band2', 'digit');
+            createColorButtons('band3', 'multiplier');
+            createColorButtons('band4', 'tolerance');
+
+            // 執行初始計算和 UI 更新
+            updateUI();
+        };
+
+    </script>
+</body>
+</html>
